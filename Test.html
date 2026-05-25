@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Speed Test</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh; 
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: #ecf0f1;
+            padding: 20px;
+        }
+
+        .container { 
+            text-align: center; 
+            background: #34495e; 
+            padding: 3rem;
+            border-radius: 15px; 
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            max-width: 500px;
+            width: 100%;
+        }
+
+        h2 {
+            margin-bottom: 1.5rem;
+            font-size: 1.8rem;
+            color: #ecf0f1;
+        }
+
+        button { 
+            padding: 12px 28px; 
+            font-size: 16px; 
+            font-weight: 600;
+            cursor: pointer; 
+            border: none; 
+            background: #3498db; 
+            color: white; 
+            border-radius: 8px; 
+            transition: all 0.3s ease;
+            margin-bottom: 1.5rem;
+        }
+
+        button:hover:not(:disabled) { 
+            background: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(52, 152, 219, 0.4);
+        }
+
+        button:disabled {
+            background: #7f8c8d;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        .result-section {
+            display: none;
+            margin-top: 2rem;
+        }
+
+        .result-section.active {
+            display: block;
+            animation: slideIn 0.5s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .speed-display {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #2ecc71;
+            margin: 1rem 0;
+        }
+
+        .speed-display.slow {
+            color: #e74c3c;
+        }
+
+        .speed-display.medium {
+            color: #f39c12;
+        }
+
+        .speed-display.fast {
+            color: #2ecc71;
+        }
+
+        .status-text {
+            font-size: 1rem;
+            color: #bdc3c7;
+            margin: 0.5rem 0;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #2c3e50;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 1.5rem 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #3498db, #2ecc71);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .details {
+            text-align: left;
+            background: #2c3e50;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+            font-size: 0.9rem;
+            color: #bdc3c7;
+        }
+
+        .details p {
+            margin: 0.5rem 0;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .error {
+            color: #e74c3c;
+            background: #34495e;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+            border-left: 4px solid #e74c3c;
+        }
+
+        .info-text {
+            font-size: 0.85rem;
+            color: #95a5a6;
+            margin-top: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>🚀 Network Speed Test</h2>
+        <button id="checkBtn" onclick="startTest()">Start Test</button>
+        
+        <div id="resultSection" class="result-section">
+            <div class="progress-bar">
+                <div id="progressFill" class="progress-fill"></div>
+            </div>
+            <p class="status-text" id="statusText">Measuring...</p>
+            <div id="speedDisplay" class="speed-display">-- Mbps</div>
+            
+            <div class="details">
+                <p>
+                    <span>Downloaded:</span>
+                    <span id="downloaded">--</span>
+                </p>
+                <p>
+                    <span>Time:</span>
+                    <span id="timeTaken">--</span>
+                </p>
+                <p>
+                    <span>Status:</span>
+                    <span id="testStatus">--</span>
+                </p>
+            </div>
+        </div>
+
+        <div id="errorSection" class="error" style="display: none;"></div>
+
+        <p class="info-text">💡 Downloads real files from server - actual network speed</p>
+    </div>
+
+    <script>
+        async function startTest() {
+            const button = document.getElementById("checkBtn");
+            const resultSection = document.getElementById("resultSection");
+            const errorSection = document.getElementById("errorSection");
+            const speedDisplay = document.getElementById("speedDisplay");
+            const progressFill = document.getElementById("progressFill");
+            const statusText = document.getElementById("statusText");
+            const downloaded = document.getElementById("downloaded");
+            const timeTaken = document.getElementById("timeTaken");
+            const testStatus = document.getElementById("testStatus");
+
+            button.disabled = true;
+            errorSection.style.display = "none";
+            resultSection.classList.add("active");
+            progressFill.style.width = "0%";
+            statusText.innerText = "Starting test...";
+
+            try {
+                // Test files from various sources (with fallbacks)
+                const testFiles = [
+                    { url: 'https://speed.cloudflare.com/__down?bytes=52428800', size: 52428800 },
+                    { url: 'https://www.gstatic.com/android/market_images/web/play_cards_16_en.zip', size: null },
+                    { url: 'https://httpbin.org/bytes/52428800', size: 52428800 },
+                ];
+
+                let speedMbps = 0;
+                let fileDownloaded = 0;
+
+                for (const file of testFiles) {
+                    try {
+                        statusText.innerText = "Downloading test file...";
+                        progressFill.style.width = "50%";
+
+                        const startTime = performance.now();
+                        
+                        const response = await fetch(file.url + `?t=${Date.now()}`);
+                        
+                        if (!response.ok) {
+                            throw new Error(`HTTP ${response.status}`);
+                        }
+
+                        const arrayBuffer = await response.arrayBuffer();
+                        const endTime = performance.now();
+
+                        const durationMs = endTime - startTime;
+                        const bytes = arrayBuffer.byteLength;
+                        
+                        speedMbps = (bytes * 8) / (durationMs * 1000);
+                        fileDownloaded = bytes;
+
+                        // If we got valid speed data, stop trying
+                        if (speedMbps > 0) {
+                            break;
+                        }
+
+                    } catch (e) {
+                        console.log(`Failed: ${file.url}`);
+                        continue;
+                    }
+                }
+
+                if (speedMbps === 0) {
+                    throw new Error("All test sources failed");
+                }
+
+                // Calculate actual file size
+                const fileSizeMB = (fileDownloaded / (1024 * 1024)).toFixed(2);
+                const durationSec = (fileDownloaded * 8) / (speedMbps * 1000000);
+
+                // Update display
+                speedDisplay.innerText = speedMbps.toFixed(2) + " Mbps";
+                progressFill.style.width = "100%";
+                statusText.innerText = "✓ Test Complete";
+                downloaded.innerText = fileSizeMB + " MB";
+                timeTaken.innerText = durationSec.toFixed(2) + " sec";
+                testStatus.innerText = "✓ Success";
+
+                // Color coding
+                speedDisplay.classList.remove("slow", "medium", "fast");
+                if (speedMbps < 10) {
+                    speedDisplay.classList.add("slow");
+                } else if (speedMbps < 50) {
+                    speedDisplay.classList.add("medium");
+                } else {
+                    speedDisplay.classList.add("fast");
+                }
+
+            } catch (error) {
+                resultSection.classList.remove("active");
+                errorSection.style.display = "block";
+                errorSection.innerText = "❌ Error: " + error.message + "\n\nMake sure you have internet connection and try again.";
+            } finally {
+                button.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
